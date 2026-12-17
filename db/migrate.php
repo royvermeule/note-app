@@ -1,15 +1,7 @@
 <?php
 
-$createUsers = <<<'SQL'
-    CREATE TABLE %s (
-        id INTEGER PRIMARY KEY,
-        username TEXT NOT NULL UNIQUE,
-        created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-        updated_at TEXT DEFAULT CURRENT_TIMESTAMP
-    )
-    SQL;
-
-$createNotes = <<<'SQL'
+return static function (PDO $conn): void {
+    $createNotes = <<<'SQL'
     CREATE TABLE IF NOT EXISTS notes (
         id INTEGER PRIMARY KEY,
         user_id INTEGER REFERENCES users(id),
@@ -19,8 +11,16 @@ $createNotes = <<<'SQL'
         updated_at TEXT DEFAULT CURRENT_TIMESTAMP
     )
     SQL;
-
-return static function (PDO $conn) use ($createUsers, $createNotes): void {
+    $createUsers = <<<'SQL'
+    CREATE TABLE %s (
+        id INTEGER PRIMARY KEY,
+        username TEXT NOT NULL UNIQUE,
+        password TEXT NOT NULL,
+        reset_token TEXT NOT NULL,
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+        updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+    )
+    SQL;
     if ($conn->inTransaction()) {
         throw new LogicException('Run SQLite migrations outside an existing transaction');
     }
