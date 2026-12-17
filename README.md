@@ -26,7 +26,7 @@ Run the same test command with the PHP binary and extensions used for deployment
 
 Handlers and guards return a Result. Use `ok($response)` or a responder for any intentional response, including client errors. A failed HTTP Result carries a `Throwable`. The front controller logs failures and thrown exceptions and returns JSON `500` with `{"error":"Something went wrong"}`. Validators can use strings for their own failed Results. Handlers translate those strings into HTTP responses.
 
-Unknown paths return `404`. A known path requested with an unsupported method returns `405` and an `Allow` header listing the registered methods. Matched requests can send up to 65,536 body bytes. Nonempty bodies require `application/json` or an `application/*+json` media type, with optional parameters. Oversize bodies return `413`, unsupported media types return `415`, and malformed JSON returns `400`. An empty body is passed to the handler as `null`.
+Unknown paths return `404`. A known path requested with an unsupported method returns `405` and an `Allow` header listing the registered methods. Matched requests can send up to 65,536 body bytes. Nonempty bodies require `application/json` or an `application/*+json` media type, with optional parameters. `POST /login` also accepts `application/x-www-form-urlencoded`. Oversize bodies return `413`, unsupported media types return `415`, and malformed JSON returns `400`. An empty body is passed to the handler as `null`.
 
 ## Deploy with PHP-FPM
 

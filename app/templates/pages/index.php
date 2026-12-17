@@ -2,10 +2,19 @@
 
 return static function (array $data): string {
     return <<<HTML
-        <main>
-            <h1>
-                Greetings {$data['name']}
-            </h1>
-        </main>
+    <main>
+        <form hx-post="/login" hx-target="#response">
+            <div id="response"></div>
+            <label>
+                Username
+                <input type="text" name="username">
+            </label>
+            <label>
+                Password
+                <input type="password" name="password">
+            </label>
+            <button type="submit">Login</button>
+        </form>
+    </main>
     HTML;
 };

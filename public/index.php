@@ -29,7 +29,11 @@ try {
             return $json(413, ['error' => 'Request body too large']);
         }
 
-        $body = $decodeBody($server['CONTENT_TYPE'] ?? '', $rawBody);
+        $body = $decodeBody(
+            $server['CONTENT_TYPE'] ?? '',
+            $rawBody,
+            allowForm: $request['method'] === 'POST' && $request['path'] === '/login',
+        );
         if (!$body['ok']) {
             return $json($body['error']['status'], ['error' => $body['error']['message']]);
         }
