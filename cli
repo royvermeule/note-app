@@ -1,0 +1,48 @@
+#!/usr/bin/env php
+<?php
+
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit;
+}
+
+$commands = [
+    'migrate' => [
+        'usage' => 'migrate <dev|test|all|production>',
+        'description' => 'Apply database migrations to the selected target. Production uses DB_PATH.',
+        'run' => require __DIR__ . '/commands/migrate.php',
+    ],
+];
+
+$commandName = $argv[1] ?? 'help';
+$arguments = array_slice($argv, 2);
+
+if (in_array($commandName, ['help', '--help', '-h'], true) && $arguments === []) {
+    fwrite(STDOUT, "Usage\n  php cli <command> [arguments]\n\nCommands\n");
+    foreach ($commands as $command) {
+        fwrite(STDOUT, "  {$command['usage']}\n    {$command['description']}\n");
+    }
+    exit(0);
+}
+
+$command = $commands[$commandName] ?? null;
+if ($command === null) {
+    fwrite(STDERR, "Unknown command '$commandName' or unexpected arguments. Run php cli --help.\n");
+    exit(2);
+}
+
+$usage = "Usage\n  php cli {$command['usage']}\n";
+if ($arguments === ['--help'] || $arguments === ['-h']) {
+    fwrite(STDOUT, $usage . "\n" . $command['description'] . "\n");
+    exit(0);
+}
+
+try {
+    $command['run']($arguments);
+} catch (InvalidArgumentException $exception) {
+    fwrite(STDERR, $exception->getMessage() . "\n\n" . $usage);
+    exit(2);
+} catch (Throwable $exception) {
+    fwrite(STDERR, $exception->getMessage() . "\n");
+    exit(1);
+}
