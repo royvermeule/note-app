@@ -6,11 +6,13 @@
 return $guardDefinition(
     static fn(Closure $err, Closure $next): Closure =>
     static function (array $request) use ($response, $next): array {
+        $isHtmx = ($_SERVER['HTTP_HX_REQUEST'] ?? '') === 'true';
+
         if (empty($_SESSION['user_id'])) {
             return $response(
-                status: 200,
+                status: $isHtmx ? 200 : 302,
                 headers: [
-                    'HX-Redirect' => '/'
+                    $isHtmx ? 'HX-Redirect' : 'Location' => '/'
                 ]
             );
         }
