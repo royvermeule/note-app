@@ -29,6 +29,8 @@ return static fn(Closure $connect, Closure $handlerDefinition): Closure => $hand
                 return $response(200, "Invalid username or password");
             }
 
+            $_SESSION['user_id'] = $user['id'];
+
             return $response(
                 status: 200,
                 headers: [

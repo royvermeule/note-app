@@ -4,6 +4,10 @@
 $sendBody = ($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'HEAD';
 
 try {
+    if (session_status() !== PHP_SESSION_ACTIVE && !session_start()) {
+        throw new RuntimeException('Could not start the session');
+    }
+
     $databasePath = require __DIR__ . '/../config/database-path.php';
     $openDatabase = require __DIR__ . '/../config/db.php';
     $connect = static function () use ($openDatabase, $databasePath): PDO {
