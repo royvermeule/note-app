@@ -6,7 +6,20 @@ $sendBody = ($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'HEAD';
 try {
     $databasePath = require __DIR__ . '/../config/database-path.php';
     $openDatabase = require __DIR__ . '/../config/db.php';
-    $connect = static fn(): PDO => $openDatabase($databasePath(getenv('DB_PATH'), mustExist: true));
+    $connect = static function () use ($openDatabase, $databasePath): PDO {
+        $path = getenv('DB_PATH');
+        if (PHP_SAPI === 'cli-server' && ($path === false || $path === '')) {
+            $loadEnvironment = require __DIR__ . '/../config/environment.php';
+            $developmentPath = $loadEnvironment(getenv())['DB_DEV'] ?? '';
+            if ($developmentPath === '') {
+                throw new RuntimeException('DB_DEV is not configured');
+            }
+
+            return $openDatabase($developmentPath, mustExist: true);
+        }
+
+        return $openDatabase($databasePath($path, mustExist: true));
+    };
 
     $router = require __DIR__ . '/../lib/http/router.php';
     $dispatch = require __DIR__ . '/../lib/http/dispatch.php';
@@ -29,11 +42,7 @@ try {
             return $json(413, ['error' => 'Request body too large']);
         }
 
-        $body = $decodeBody(
-            $server['CONTENT_TYPE'] ?? '',
-            $rawBody,
-            allowForm: $request['method'] === 'POST' && $request['path'] === '/login',
-        );
+        $body = $decodeBody($server['CONTENT_TYPE'] ?? '', $rawBody);
         if (!$body['ok']) {
             return $json($body['error']['status'], ['error' => $body['error']['message']]);
         }

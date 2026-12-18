@@ -61,6 +61,13 @@ $same(['filter' => 'a b'], $request['query'], 'Request uses its explicit query a
 $same('test', $request['body']->name, 'Vendor JSON bodies are decoded');
 $same(null, $parseRequest([], '')['value']['body'], 'An empty body becomes null');
 
+$formRequest = $parseRequest(
+    ['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/register', 'CONTENT_TYPE' => 'application/x-www-form-urlencoded; charset=UTF-8'],
+    'username=sample%2Buser&password=sample+%26+phrase',
+)['value'];
+$same(['username' => 'sample+user', 'password' => 'sample & phrase'], (array) $formRequest['body'],
+    'URL-encoded forms decode to an object on any route');
+
 $router = require $root . '/lib/http/router.php';
 $factory = static fn(): Closure => $handler;
 $routes = [$router['get']('/items', $factory), $router['post']('/items', $factory), $router['get']('/items', $factory)];

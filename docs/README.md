@@ -21,7 +21,7 @@ For installation, local startup, PHP-FPM, and backup recovery, see the [project 
 
 1. The web server sends the request to `public/index.php`. The front controller passes server metadata and PHP's parsed query parameters to the request parser.
 2. The router compares the request method and path with the registered routes. An unknown path produces JSON `404`. A known path with an unsupported method produces JSON `405` and an `Allow` header listing its registered methods. Matching is exact and case-sensitive, so `/get-users/` and `/get-users` are different paths. The query string is excluded from matching. The router helpers register `GET` and `POST`, and `GET` does not implicitly register `HEAD`.
-3. For a matched route, the front controller reads up to 65,537 bytes so it can reject a body that exceeds the 65,536-byte limit with `413`, even when `Content-Length` is absent. A nonempty body must use `application/json` or an `application/*+json` media type such as `application/vnd.example+json`. `POST /login` also accepts `application/x-www-form-urlencoded` and receives the decoded fields as an object. Parameters such as `charset=utf-8` are allowed. The front controller returns `415` for unsupported media types and `400` for malformed JSON.
+3. For a matched route, the front controller reads up to 65,537 bytes so it can reject a body that exceeds the 65,536-byte limit with `413`, even when `Content-Length` is absent. A nonempty body must use `application/json`, an `application/*+json` media type such as `application/vnd.example+json`, or `application/x-www-form-urlencoded`. Parameters such as `charset=utf-8` are allowed. The front controller returns `415` for unsupported media types and `400` for malformed JSON.
 4. Dispatch calls the matching factory with `$connect` and `$handlerDefinition`. The factory selects a responder and assembles the handler with its guards. Guards run in declaration order. A guard may call the next closure with the request or return a response immediately.
 5. The handler returns a Result. The front controller emits the status, headers, and body of a successful response Result. It omits the body for `HEAD` requests. A failed HTTP Result or a thrown exception reaches the error boundary, which logs the problem and emits JSON `500` with `{"error":"Something went wrong"}`.
 
@@ -35,7 +35,7 @@ For installation, local startup, PHP-FPM, and backup recovery, see the [project 
 | `remote_addr` | Remote address reported to PHP, or an empty string. |
 | `query_str` | Raw query string without the leading `?`. |
 | `query` | PHP's parsed query parameters. Check a value's type before using it because query parameters can be strings or arrays. |
-| `body` | The decoded JSON value. Objects become `stdClass`, arrays become PHP arrays, and empty bodies and JSON `null` both yield `null`. |
+| `body` | The decoded request body. Form fields and JSON objects become `stdClass`, JSON arrays become PHP arrays, and empty bodies and JSON `null` both yield `null`. |
 
 The request parser in [`lib/http/request.php`](../lib/http/request.php) can also be called directly with `$parseRequest($server, $rawBody, $queryValues)`. Supply the query values explicitly in tests. The front controller handles body size limits, so a direct parser call takes an already available body string.
 

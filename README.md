@@ -6,12 +6,18 @@ The [framework guide](docs/README.md) explains the request lifecycle and walks t
 
 ## Run locally
 
-From the checkout, set `DB_PATH` to an absolute SQLite file path in an existing, writable directory outside the checkout. The migration can create the file. The web app requires an existing file when a handler first opens a connection. In PowerShell, for example:
+Start the PHP development server from the checkout. If `DB_PATH` is unset, the server uses the existing SQLite file configured by `DB_DEV` in `config/.env`.
+
+```sh
+php -S localhost:8000 -t public public/index.php
+```
+
+To use a separate database, set `DB_PATH` to an absolute SQLite file path in an existing, writable directory outside the checkout. Run the migration before starting the server. In PowerShell:
 
 ```powershell
 $env:DB_PATH = Join-Path ([System.IO.Path]::GetTempPath()) 'funcyphp-local.sqlite'
 php cli migrate production
-php -S 127.0.0.1:8080 -t public public/index.php
+php -S localhost:8000 -t public public/index.php
 ```
 
 In a POSIX shell, set the path with `export DB_PATH=/absolute/path/funcyphp-local.sqlite`. The built-in server is for local development and tests. [PHP built-in web server](https://www.php.net/manual/en/features.commandline.webserver.php)
@@ -26,7 +32,7 @@ Run the same test command with the PHP binary and extensions used for deployment
 
 Handlers and guards return a Result. Use `ok($response)` or a responder for any intentional response, including client errors. A failed HTTP Result carries a `Throwable`. The front controller logs failures and thrown exceptions and returns JSON `500` with `{"error":"Something went wrong"}`. Validators can use strings for their own failed Results. Handlers translate those strings into HTTP responses.
 
-Unknown paths return `404`. A known path requested with an unsupported method returns `405` and an `Allow` header listing the registered methods. Matched requests can send up to 65,536 body bytes. Nonempty bodies require `application/json` or an `application/*+json` media type, with optional parameters. `POST /login` also accepts `application/x-www-form-urlencoded`. Oversize bodies return `413`, unsupported media types return `415`, and malformed JSON returns `400`. An empty body is passed to the handler as `null`.
+Unknown paths return `404`. A known path requested with an unsupported method returns `405` and an `Allow` header listing the registered methods. Matched requests can send up to 65,536 body bytes. Nonempty bodies accept `application/json`, `application/*+json`, or `application/x-www-form-urlencoded`, with optional media type parameters. Oversize bodies return `413`, unsupported media types return `415`, and malformed JSON returns `400`. An empty body is passed to the handler as `null`.
 
 ## Deploy with PHP-FPM
 
