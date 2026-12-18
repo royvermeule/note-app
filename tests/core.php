@@ -60,6 +60,31 @@ $same('filter=a%20b', $request['query_str'], 'Request preserves the raw query');
 $same(['filter' => 'a b'], $request['query'], 'Request uses its explicit query argument');
 $same('test', $request['body']->name, 'Vendor JSON bodies are decoded');
 $same(null, $parseRequest([], '')['value']['body'], 'An empty body becomes null');
+$same([], $parseRequest([], '')['value']['session'], 'Parsed requests have an empty session until prepared');
+$same(true, $parseRequest(['HTTP_HX_REQUEST' => 'true'], '')['value']['is_htmx'], 'HTMX information is an explicit request field');
+
+['withChange' => $withSessionChange, 'refresh' => $refreshSession] = require $root . '/lib/http/session.php';
+$loginChange = ['type' => 'login', 'user_id' => 7];
+$loginResponse = $html(200);
+$same($loginChange, $withSessionChange($loginResponse, $loginChange)['value']['session_change'], 'Session changes are attached to a response');
+$same(false, isset($loginResponse['value']['session_change']), 'The original response is unchanged');
+$same($err('failed'), $withSessionChange($err('failed'), $loginChange), 'A failed Result cannot carry a session change');
+$same(['user_id' => 7, '_authenticated_at' => 100, '_last_activity_at' => 100],
+    $refreshSession(['user_id' => 7], 100), 'Existing sessions receive authentication timestamps');
+$same([], $refreshSession(['user_id' => 7, '_authenticated_at' => 100, '_last_activity_at' => 100], 1900), 'Idle sessions expire');
+$same([], $refreshSession(['user_id' => 7, '_authenticated_at' => 100, '_last_activity_at' => 28899], 28900), 'Absolute session lifetime expires despite activity');
+$same(['user_id' => 7, '_authenticated_at' => 100, '_last_activity_at' => 200],
+    $refreshSession(['user_id' => 7, '_authenticated_at' => 100, '_last_activity_at' => 100], 200), 'Activity refreshes only the idle timestamp');
+
+$authenticatedGuard = require $root . '/app/guards/is-authenticated.php';
+$guestGuard = require $root . '/app/guards/is-guest.php';
+$next = static fn(array $request): array => $html(200, 'continued');
+$guestRequest = ['session' => [], 'is_htmx' => false];
+$authenticatedRequest = ['session' => ['user_id' => 7], 'is_htmx' => true];
+$same('/', $authenticatedGuard($next)($guestRequest)['value']['headers']['Location'], 'Guest is redirected from protected route');
+$same('continued', $authenticatedGuard($next)($authenticatedRequest)['value']['body'], 'Authenticated request passes guard');
+$same('/notes', $guestGuard($next)($authenticatedRequest)['value']['headers']['HX-Redirect'], 'Authenticated HTMX request is redirected from guest route');
+$same('continued', $guestGuard($next)($guestRequest)['value']['body'], 'Guest request passes guest guard');
 
 $formRequest = $parseRequest(
     ['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/register', 'CONTENT_TYPE' => 'application/x-www-form-urlencoded; charset=UTF-8'],

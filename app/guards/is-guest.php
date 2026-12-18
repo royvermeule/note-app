@@ -6,9 +6,9 @@
 return $guardDefinition(
     static fn(Closure $err, Closure $next): Closure =>
     static function (array $request) use ($response, $next): array {
-        $isHtmx = ($_SERVER['HTTP_HX_REQUEST'] ?? '') === 'true';
+        $isHtmx = $request['is_htmx'] ?? false;
 
-        if (!empty($_SESSION['user_id'])) {
+        if (!empty($request['session']['user_id'])) {
             return $response(
                 status: $isHtmx ? 200 : 302,
                 headers: [

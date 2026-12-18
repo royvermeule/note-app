@@ -1,12 +1,14 @@
 <?php
 
 ['err' => $err] = require __DIR__ . '/../../lib/result.php';
+['withChange' => $withSessionChange] = require __DIR__ . '/../../lib/http/session.php';
 
 return static fn(Closure $connect, Closure $handlerDefinition): Closure => $handlerDefinition(
     response: 'html',
     handler: static function (Closure $response, array $request) use (
         $connect,
-        $err
+        $err,
+        $withSessionChange
     ): array {
         $body = $request['body'];
         $username = $body->username ?? null;
@@ -29,13 +31,9 @@ return static fn(Closure $connect, Closure $handlerDefinition): Closure => $hand
                 return $response(200, "Invalid username or password");
             }
 
-            $_SESSION['user_id'] = $user['id'];
-
-            return $response(
-                status: 200,
-                headers: [
-                    'HX-Redirect' => '/notes'
-                ]
+            return $withSessionChange(
+                $response(status: 200, headers: ['HX-Redirect' => '/notes']),
+                ['type' => 'login', 'user_id' => (int) $user['id']]
             );
         } catch (\PDOException $exception) {
             return $err($exception);

@@ -1,13 +1,10 @@
 <?php
 
 ['json' => $json, 'emit' => $emit] = require __DIR__ . '/../lib/http/response.php';
+['start' => $startSession, 'commit' => $commitSession, 'abort' => $abortSession] = require __DIR__ . '/../lib/http/session.php';
 $sendBody = ($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'HEAD';
 
 try {
-    if (session_status() !== PHP_SESSION_ACTIVE && !session_start()) {
-        throw new RuntimeException('Could not start the session');
-    }
-
     $databasePath = require __DIR__ . '/../config/database-path.php';
     $openDatabase = require __DIR__ . '/../config/db.php';
     $connect = static function () use ($openDatabase, $databasePath): PDO {
@@ -32,7 +29,10 @@ try {
     $routes = require __DIR__ . '/../app/routes.php';
 
     $server = $_SERVER;
-    $prepareRequest = static function (array $request, Closure $handler) use ($json, $decodeBody, $server): array {
+    $secureCookie = PHP_SAPI !== 'cli-server' || (!empty($server['HTTPS']) && $server['HTTPS'] !== 'off');
+    $prepareRequest = static function (array $request, Closure $handler) use (
+        $json, $decodeBody, $server, $startSession, $secureCookie
+    ): array {
         $maxBytes = 64 * 1024;
         if ((float) ($server['CONTENT_LENGTH'] ?? 0) > $maxBytes) {
             return $json(413, ['error' => 'Request body too large']);
@@ -52,6 +52,7 @@ try {
         }
 
         $request['body'] = $body['value'];
+        $request['session'] = $startSession($secureCookie, time());
         return $handler($request);
     };
 
@@ -65,8 +66,14 @@ try {
             : new UnexpectedValueException('Failed HTTP Result must carry a Throwable')),
         default => throw new UnexpectedValueException('Invalid HTTP Result'),
     };
+    $commitSession($response['session_change'] ?? null, time());
     $emit($response, $sendBody);
 } catch (Throwable $exception) {
+    try {
+        $abortSession();
+    } catch (Throwable $sessionException) {
+        error_log((string) $sessionException);
+    }
     error_log((string) $exception);
     $emit($json(500, ['error' => 'Something went wrong'])['value'], $sendBody);
 }

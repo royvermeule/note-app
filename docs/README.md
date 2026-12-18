@@ -36,6 +36,8 @@ For installation, local startup, PHP-FPM, and backup recovery, see the [project 
 | `query_str` | Raw query string without the leading `?`. |
 | `query` | PHP's parsed query parameters. Check a value's type before using it because query parameters can be strings or arrays. |
 | `body` | The decoded request body. Form fields and JSON objects become `stdClass`, JSON arrays become PHP arrays, and empty bodies and JSON `null` both yield `null`. |
+| `is_htmx` | Whether the request has an `HX-Request: true` header. |
+| `session` | The session snapshot loaded during request preparation. It is empty in a directly parsed request. |
 
 The request parser in [`lib/http/request.php`](../lib/http/request.php) can also be called directly with `$parseRequest($server, $rawBody, $queryValues)`. Supply the query values explicitly in tests. The front controller handles body size limits, so a direct parser call takes an already available body string.
 
@@ -63,6 +65,25 @@ Every expected HTTP outcome, including a client error such as a validation failu
 | `css` | Status, optional string body, optional headers | `text/css` |
 
 Responders return a successful Result whose `value` is a response array with `status` (integer), `headers` (header names mapped to string values), and `body` (string). The JSON responder can return a failed Result containing a `JsonException` if encoding fails. Return the Result directly so the emitter can send it.
+
+## Sessions
+
+Read session data from `$request['session']` in handlers and guards. For example, `$request['session']['user_id'] ?? null` gives the authenticated user's ID. Request preparation loads the native PHP session after routing and body validation.
+
+To request a session change, import `withChange` from `lib/http/session.php` and attach the change to a response Result.
+
+```php
+['withChange' => $withSessionChange] = require __DIR__ . '/../../lib/http/session.php';
+
+return $withSessionChange(
+    $response(200, headers: ['HX-Redirect' => '/notes']),
+    ['type' => 'login', 'user_id' => $userId]
+);
+```
+
+The supported changes are `login` with a positive integer `user_id`, and `logout`, which clears the session and rotates its ID. The logout change is available for future handlers. The front controller commits the change before emitting the response. Unexpected failures abort an active session. Native session locking stays in place until the commit so concurrent requests cannot overwrite a stale session snapshot.
+
+Authenticated sessions expire after 30 minutes of inactivity or eight hours from login. Existing sessions receive timestamps on first use. Cookies are session-only, HTTP-only, SameSite Lax, and Secure outside the local PHP development server. Serve deployments over HTTPS. Session ID rotation occurs before authenticated data is stored, so a previous ID cannot access the new authenticated session.
 
 ## Add a route with validation and a guard
 
@@ -158,7 +179,7 @@ The front controller opens SQLite only when a handler calls `$connect()`. The we
 
 ## Run and extend the tests
 
-From the checkout, run `php tests/run.php`. The runner exits with a nonzero status if a suite fails.
+From the checkout, run `php tests/run.php`. The runner exits with a nonzero status if a suite fails. To run individual suites, pass their names, for example `php tests/run.php core http`.
 
 - [`tests/core.php`](../tests/core.php) calls framework closures directly to test Results, guard order, validators, and route resolution. A request parser test can pass ordinary server and query arrays.
 - [`tests/sqlite.php`](../tests/sqlite.php) uses temporary databases to verify migration, rollback, foreign keys, and snapshot restoration.

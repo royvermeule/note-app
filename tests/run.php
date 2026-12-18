@@ -25,7 +25,12 @@ if (!mkdir($temporary, 0700)) {
 
 $exit = 0;
 try {
-    foreach (['core', 'sqlite', 'http'] as $suite) {
+    $availableSuites = ['core', 'sqlite', 'http'];
+    $suites = array_slice($argv, 1) ?: $availableSuites;
+    foreach ($suites as $suite) {
+        if (!in_array($suite, $availableSuites, true)) {
+            throw new InvalidArgumentException("Unknown test suite $suite");
+        }
         require __DIR__ . "/$suite.php";
         fwrite(STDOUT, "PASS $suite\n");
     }

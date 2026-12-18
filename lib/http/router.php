@@ -68,7 +68,7 @@ $router = static fn(array $routes): Closure =>
  * errors. A failed HTTP Result carries a Throwable for the outer boundary.
  *
  * @param list<Closure(Closure): Closure> $guards
- * @return Closure(array): array{ok: true, value: array{status: int, headers: array<string, string>, body: string}}|array{ok: false, error: Throwable}
+ * @return Closure(array): array{ok: true, value: array{status: int, headers: array<string, string>, body: string, session_change?: array}}|array{ok: false, error: Throwable}
  */
 $handlerDefinition = static function (
     string $response,
