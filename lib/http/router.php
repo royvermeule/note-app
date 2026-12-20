@@ -8,8 +8,8 @@ unset($responders['emit']);
 
 /** @return array{method: string, path: string, handler: Closure(Closure, Closure): Closure} */
 $route = static fn(
-    string $method,
-    string $path,
+    string  $method,
+    string  $path,
     Closure $handler
 ): array => [
     'method' => $method,
@@ -17,11 +17,11 @@ $route = static fn(
     'handler' => $handler,
 ];
 
-$get = static fn(string $path, Closure $handler): array =>
-    $route('GET', $path, $handler);
+$get = static fn(string $path, Closure $handler): array => $route('GET', $path, $handler);
 
-$post = static fn(string $path, Closure $handler): array =>
-    $route('POST', $path, $handler);
+$post = static fn(string $path, Closure $handler): array => $route('POST', $path, $handler);
+
+$delete = static fn(string $path, Closure $handler): array => $route('DELETE', $path, $handler);
 
 /**
  * @param list<array{method: string, path: string, handler: Closure}> $routes
@@ -59,9 +59,7 @@ $resolve = static function (
     ]);
 };
 
-$router = static fn(array $routes): Closure =>
-    static fn(array $request): array =>
-        $resolve($routes, $request);
+$router = static fn(array $routes): Closure => static fn(array $request): array => $resolve($routes, $request);
 
 /**
  * Handlers and guards return a successful HTTP response for expected client
@@ -71,9 +69,9 @@ $router = static fn(array $routes): Closure =>
  * @return Closure(array): array{ok: true, value: array{status: int, headers: array<string, string>, body: string, session_change?: array}}|array{ok: false, error: Throwable}
  */
 $handlerDefinition = static function (
-    string $response,
+    string  $response,
     Closure $handler,
-    array $guards = []
+    array   $guards = []
 ) use ($responders, $applyGuards): Closure {
     $respond = $responders[$response]
         ?? throw new InvalidArgumentException("Unknown response type: $response");
@@ -87,6 +85,7 @@ $handlerDefinition = static function (
 return [
     'get' => $get,
     'post' => $post,
+    'delete' => $delete,
     'resolve' => $resolve,
     'router' => $router,
     'handlerDefinition' => $handlerDefinition

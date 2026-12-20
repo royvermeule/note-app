@@ -10,13 +10,16 @@ $registrationPage = static function (
     ));
 };
 
+['add_user' => $addUserToDb] = require __DIR__ . '/../repositories/user-repository.php';
+
 $addUser = static function (
     mixed $body,
     Closure $validateUsername,
     Closure $validatePassword,
     Closure $response,
     Closure $connect,
-    Closure $err
+) use (
+    $addUserToDb
 ): array {
     $username = $validateUsername($body);
     if (!$username['ok']) {
@@ -35,30 +38,23 @@ $addUser = static function (
         return $response(200, 'Password must be at most 72 bytes and contain no null bytes');
     }
 
-    try {
-        /** @var PDO $conn */
-        $conn = $connect();
-        $stmt = $conn->prepare(
-            'INSERT INTO users (username, password, reset_token)
-                    VALUES (:username, :password, :reset_token)
-                    ON CONFLICT(username) DO NOTHING'
-        );
-        $stmt->execute([
-            'username' => $username['value'],
-            'password' => password_hash($plainPassword, PASSWORD_DEFAULT),
-            'reset_token' => '',
-        ]);
+    $result = $addUserToDb(
+        conn: $connect(),
+        username: $username,
+        password: $password
+    );
 
-        if ($stmt->rowCount() === 0) {
-            return $response(200, 'Username already exists');
-        }
-
-        return $response(200, 'User registered', [
-            'HX-Redirect' => '/'
-        ]);
-    } catch (\PDOException $exception) {
-        return $err($exception);
+    if (!$result['ok']) {
+        return $result;
     }
+
+    if ($result['value'] === 0) {
+        return $response(200, 'Username already exists');
+    }
+
+    return $response(200, 'User registered', [
+        'HX-Redirect' => '/'
+    ]);
 };
 
 ['err' => $err] = require __DIR__ . '/../../lib/result.php';
@@ -94,7 +90,6 @@ return static fn(Closure $connect, Closure $handlerDefinition) => $handlerDefini
                 validatePassword: $validatePassword,
                 response: $response,
                 connect: $connect,
-                err: $err
             );
         }
 
